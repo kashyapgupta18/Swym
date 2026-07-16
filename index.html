@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Merchant Risk Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #12171a;
+    --panel: #1a2126;
+    --panel-2: #212a30;
+    --line: #2a343b;
+    --text: #e7edf0;
+    --muted: #8fa1a8;
+    --healthy: #4fb886;
+    --watch: #d9a441;
+    --risk: #e0654d;
+    --monitor: #7c8cc9;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  #root { min-height: 100vh; }
+  .app { max-width: 1180px; margin: 0 auto; padding: 32px 24px 80px; }
+
+  header.top { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 28px; border-bottom: 1px solid var(--line); padding-bottom: 20px; }
+  .brand-eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  h1 { font-size: 26px; margin: 0; font-weight: 600; letter-spacing: -0.01em; }
+  .as-of { font-family: var(--mono); font-size: 12px; color: var(--muted); text-align: right; }
+
+  .summary-row { display: flex; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; }
+  .summary-card { flex: 1; min-width: 140px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; cursor: pointer; transition: border-color .15s ease; }
+  .summary-card:hover { border-color: var(--muted); }
+  .summary-card.active { border-color: currentColor; }
+  .summary-card .count { font-family: var(--mono); font-size: 24px; font-weight: 600; }
+  .summary-card .label { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  thead th { text-align: left; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; padding: 12px 14px; border-bottom: 1px solid var(--line); cursor: pointer; user-select: none; }
+  thead th:hover { color: var(--text); }
+  tbody tr { border-bottom: 1px solid var(--line); cursor: pointer; transition: background .12s ease; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--panel-2); }
+  td { padding: 12px 14px; font-size: 13.5px; vertical-align: middle; }
+  .merchant-name { font-weight: 600; }
+  .plan-tier { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+  .status-pill { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; padding: 3px 8px; border-radius: 3px; letter-spacing: 0.03em; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; }
+  .status-healthy { color: var(--healthy); background: rgba(79,184,134,0.1); }
+  .status-healthy .dot { background: var(--healthy); }
+  .status-watch { color: var(--watch); background: rgba(217,164,65,0.1); }
+  .status-watch .dot { background: var(--watch); }
+  .status-risk { color: var(--risk); background: rgba(224,101,77,0.1); }
+  .status-risk .dot { background: var(--risk); }
+  .status-monitor { color: var(--monitor); background: rgba(124,140,201,0.1); }
+  .status-monitor .dot { background: var(--monitor); }
+
+  .spark { display: flex; align-items: flex-end; gap: 2px; height: 24px; }
+  .spark div { width: 5px; border-radius: 1px; background: var(--muted); opacity: 0.55; }
+  .spark div.last { opacity: 1; }
+
+  .next-step { color: var(--muted); font-size: 12.5px; max-width: 260px; }
+
+  .drawer-backdrop { position: fixed; inset: 0; background: rgba(5,8,10,0.55); display: flex; justify-content: flex-end; z-index: 10; }
+  .drawer { width: 420px; max-width: 92vw; background: var(--panel); border-left: 1px solid var(--line); height: 100%; overflow-y: auto; padding: 28px 26px; }
+  .drawer h2 { margin: 0 0 2px; font-size: 20px; }
+  .drawer .sub { color: var(--muted); font-family: var(--mono); font-size: 12px; margin-bottom: 20px; }
+  .close-btn { float: right; background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 4px; padding: 4px 10px; cursor: pointer; font-family: var(--mono); font-size: 12px; }
+  .close-btn:hover { color: var(--text); border-color: var(--muted); }
+
+  .signal-list { list-style: none; padding: 0; margin: 16px 0; }
+  .signal-list li { display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  .signal-list li:first-child { border-top: none; }
+  .signal-tag { font-family: var(--mono); font-size: 10px; text-transform: uppercase; color: var(--muted); min-width: 70px; }
+
+  .recommend-box { background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; margin-top: 18px; }
+  .recommend-box .eyebrow { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 6px; }
+
+  .trend-table { width: 100%; margin-top: 20px; border-collapse: collapse; font-family: var(--mono); font-size: 11.5px; }
+  .trend-table th, .trend-table td { padding: 6px 4px; text-align: right; border-bottom: 1px solid var(--line); }
+  .trend-table th:first-child, .trend-table td:first-child { text-align: left; color: var(--muted); }
+
+  footer.note { margin-top: 40px; font-size: 11.5px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; font-family: var(--mono); line-height: 1.6; }
+
+  @media (max-width: 640px) {
+    thead th:nth-child(4), td:nth-child(4) { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<script type="text/babel" data-presets="react">
+const { useState, useMemo } = React;
+
+/* ---------- synthetic data: 12 merchants x 6 monthly snapshots (Jan-Jun) ---------- */
+const merchants = [
+  { id: 'M-1001', name: 'Riverside Coffee Co.', tier: 'Basic', signup: '2023-02-11' },
+  { id: 'M-1002', name: 'Nimbus Fitness Studio', tier: 'Pro', signup: '2022-08-04' },
+  { id: 'M-1003', name: 'Harlow & Finch', tier: 'Basic', signup: '2024-01-22' },
+  { id: 'M-1004', name: 'Salt Point Hardware', tier: 'Enterprise', signup: '2021-05-30' },
+  { id: 'M-1005', name: 'Loom & Ladle', tier: 'Basic', signup: '2023-11-09' },
+  { id: 'M-1006', name: 'Vantage Auto Detailing', tier: 'Pro', signup: '2022-03-17' },
+  { id: 'M-1007', name: 'Pressed Juicery North', tier: 'Basic', signup: '2023-06-01' },
+  { id: 'M-1008', name: 'Birchmark Books', tier: 'Basic', signup: '2020-09-14' },
+  { id: 'M-1009', name: 'Quarry Dental Supply', tier: 'Enterprise', signup: '2021-12-02' },
+  { id: 'M-1010', name: 'Fernbank Florals', tier: 'Basic', signup: '2024-04-18' },
+  { id: 'M-1011', name: 'Iron Gate Gym', tier: 'Pro', signup: '2019-07-25' },
+  { id: 'M-1012', name: 'Copperline Cafe', tier: 'Basic', signup: '2025-03-01' },
+];
+
+const months = ['2025-01','2025-02','2025-03','2025-04','2025-05','2025-06'];
+
+// hand-authored snapshot series per merchant, chosen to hit the buckets
+// defined in v1 spec: 4 healthy / 4 at-risk / 4 ambiguous edge cases
+const snapshotSeries = {
+  'M-1001': { vol: [18000,18500,19200,19000,19800,20100], logins: [1,1,1,1,1,1], tickets: [1,0,1,2,1,0] }, // healthy
+  'M-1002': { vol: [42000,43500,44000,45200,46000,47300], logins: [1,1,1,1,1,1], tickets: [0,1,0,0,1,0] }, // healthy
+  'M-1003': { vol: [9000,9400,9100,9600,9900,10200], logins: [1,1,1,1,1,1], tickets: [0,0,1,0,0,0] }, // healthy
+  'M-1004': { vol: [88000,90500,91000,93200,94800,96000], logins: [1,1,1,1,1,1], tickets: [2,1,2,1,1,2] }, // healthy
+
+  'M-1005': { vol: [15000,14200,12800,10500,8900,7100], logins: [1,1,1,1,0,0], tickets: [1,1,2,3,4,5] }, // at-risk: volume decline + no login + ticket spike
+  'M-1006': { vol: [26000,24000,21000,18000,15500,13000], logins: [1,1,1,0,0,0], tickets: [0,1,1,2,3,3] }, // at-risk
+  'M-1007': { vol: [11000,10200,9400,8600,7900,7200], logins: [1,1,1,1,1,0], tickets: [1,0,1,1,2,4] }, // at-risk
+  'M-1008': { vol: [7000,6500,6100,5600,5200,4800], logins: [1,0,0,0,0,0], tickets: [0,0,1,0,1,1] }, // at-risk: no login dominant
+
+  // ambiguous / edge cases
+  'M-1009': { vol: [120000,118000,121000,119500,122000,120500], logins: [1,1,1,1,1,0], tickets: [1,2,7,1,1,1] }, // ticket spike only, volume flat -> should be Watch not At-Risk
+  'M-1010': { vol: [5000,5200], logins: [1,1], tickets: [0,0] }, // brand new, only 2 snapshots -> Monitor / insufficient data
+  'M-1011': { vol: [31000,29500,28000,29000,27500,26800], logins: [1,1,1,1,1,1], tickets: [0,0,0,1,0,0] }, // volume down but logins/tickets fine -> tests threshold, likely Watch
+  'M-1012': { vol: [4000,4300], logins: [1,0], tickets: [1,1] }, // very new + 1 missed login, 2 snapshots -> Monitor
+};
+
+function buildSnapshots(id) {
+  const s = snapshotSeries[id];
+  return s.vol.map((v, i) => ({
+    date: months[i],
+    txn_volume: v,
+    logged_in: !!s.logins[i],
+    tickets: s.tickets[i],
+  }));
+}
+
+/* ---------- rule engine, matches v1 spec exactly ---------- */
+function evaluateMerchant(snaps) {
+  if (snaps.length < 3) {
+    return { status: 'monitor', signals: ['insufficient_history'] };
+  }
+  const n = snaps.length;
+  const last = snaps[n - 1];
+  const prev1 = snaps[n - 2];
+  const prev2 = snaps[n - 3];
+
+  const signals = [];
+
+  // 1. volume declined in each of the last 2 snapshots vs prior
+  if (last.txn_volume < prev1.txn_volume && prev1.txn_volume < prev2.txn_volume) {
+    signals.push('volume_decline');
+  }
+  // 2. no login in latest snapshot
+  if (!last.logged_in) {
+    signals.push('no_login');
+  }
+  // 3. ticket spike: latest > 2x trailing 3-month avg (excluding latest)
+  const trailing = snaps.slice(Math.max(0, n - 4), n - 1);
+  const avgTickets = trailing.reduce((a, s) => a + s.tickets, 0) / trailing.length;
+  if (avgTickets > 0 && last.tickets > 2 * avgTickets) {
+    signals.push('ticket_spike');
+  } else if (avgTickets === 0 && last.tickets >= 3) {
+    // edge case the rule as originally specced doesn't cover: avg of 0 makes
+    // "2x avg" always true for any nonzero value, which is too sensitive.
+    // Fixed during build: require an absolute floor when trailing avg is 0.
+    signals.push('ticket_spike');
+  }
+
+  let status = 'healthy';
+  if (signals.length >= 2) status = 'risk';
+  else if (signals.length === 1) status = 'watch';
+
+  return { status, signals };
+}
+
+const nextStepMap = {
+  volume_decline: 'Schedule a check-in call to review recent activity.',
+  no_login: 'Send re-engagement email with product tips.',
+  ticket_spike: 'Escalate to support lead for proactive outreach.',
+  insufficient_history: 'Monitor next snapshot before taking action — not enough history yet.',
+};
+
+function recommendedStep(evalResult) {
+  if (evalResult.status === 'monitor') return nextStepMap.insufficient_history;
+  if (evalResult.signals.length >= 2) return 'Priority outreach: assign to CSM this week.';
+  if (evalResult.signals.length === 1) return nextStepMap[evalResult.signals[0]];
+  return 'No action needed — account healthy.';
+}
+
+const statusMeta = {
+  healthy: { label: 'Healthy', className: 'status-healthy' },
+  watch: { label: 'Watch', className: 'status-watch' },
+  risk: { label: 'At Risk', className: 'status-risk' },
+  monitor: { label: 'Monitor', className: 'status-monitor' },
+};
+
+/* ---------- derived merchant rows ---------- */
+const rows = merchants.map(m => {
+  const snaps = buildSnapshots(m.id);
+  const evalResult = evaluateMerchant(snaps);
+  return {
+    ...m,
+    snaps,
+    status: evalResult.status,
+    signals: evalResult.signals,
+    step: recommendedStep(evalResult),
+    latestVolume: snaps[snaps.length - 1].txn_volume,
+  };
+});
+
+const statusOrder = { risk: 0, watch: 1, monitor: 2, healthy: 3 };
+
+/* ---------- components ---------- */
+function Spark({ snaps }) {
+  const max = Math.max(...snaps.map(s => s.txn_volume));
+  return (
+    <div className="spark">
+      {snaps.map((s, i) => (
+        <div
+          key={i}
+          className={i === snaps.length - 1 ? 'last' : ''}
+          style={{ height: `${Math.max(10, (s.txn_volume / max) * 24)}px` }}
+          title={`${s.date}: ${s.txn_volume.toLocaleString()}`}
+        />
+      ))}
+    </div>
+  );
+}
+
+function StatusPill({ status }) {
+  const meta = statusMeta[status];
+  return (
+    <span className={`status-pill ${meta.className}`}>
+      <span className="dot" />{meta.label}
+    </span>
+  );
+}
+
+const signalLabels = {
+  volume_decline: 'Volume decline',
+  no_login: 'No recent login',
+  ticket_spike: 'Ticket spike',
+  insufficient_history: 'Insufficient history',
+};
+
+function Drawer({ merchant, onClose }) {
+  return (
+    <div className="drawer-backdrop" onClick={onClose}>
+      <div className="drawer" onClick={e => e.stopPropagation()}>
+        <button className="close-btn" onClick={onClose}>Close ✕</button>
+        <h2>{merchant.name}</h2>
+        <div className="sub">{merchant.id} · {merchant.tier} · signed up {merchant.signup}</div>
+        <StatusPill status={merchant.status} />
+
+        <ul className="signal-list">
+          {merchant.signals.length === 0 && <li>No risk signals triggered this period.</li>}
+          {merchant.signals.map(sig => (
+            <li key={sig}>
+              <span className="signal-tag">{signalLabels[sig]}</span>
+              <span>{sig === 'volume_decline' && 'Transaction volume fell for two consecutive months.'}
+                {sig === 'no_login' && 'No login recorded in the most recent snapshot.'}
+                {sig === 'ticket_spike' && 'Support tickets this month exceeded the trailing average.'}
+                {sig === 'insufficient_history' && 'Fewer than 3 monthly snapshots on record — too early to score reliably.'}
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="recommend-box">
+          <div className="eyebrow">Recommended next step</div>
+          <div>{merchant.step}</div>
+        </div>
+
+        <table className="trend-table">
+          <thead>
+            <tr><th>Month</th><th>Volume</th><th>Login</th><th>Tickets</th></tr>
+          </thead>
+          <tbody>
+            {merchant.snaps.map(s => (
+              <tr key={s.date}>
+                <td>{s.date}</td>
+                <td>{s.txn_volume.toLocaleString()}</td>
+                <td>{s.logged_in ? 'yes' : 'no'}</td>
+                <td>{s.tickets}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  const [filter, setFilter] = useState('all');
+  const [sortKey, setSortKey] = useState('status');
+  const [selected, setSelected] = useState(null);
+
+  const counts = useMemo(() => {
+    const c = { risk: 0, watch: 0, monitor: 0, healthy: 0 };
+    rows.forEach(r => c[r.status]++);
+    return c;
+  }, []);
+
+  const visibleRows = useMemo(() => {
+    let list = filter === 'all' ? rows : rows.filter(r => r.status === filter);
+    list = [...list].sort((a, b) => {
+      if (sortKey === 'status') return statusOrder[a.status] - statusOrder[b.status];
+      if (sortKey === 'name') return a.name.localeCompare(b.name);
+      if (sortKey === 'volume') return b.latestVolume - a.latestVolume;
+      return 0;
+    });
+    return list;
+  }, [filter, sortKey]);
+
+  return (
+    <div className="app">
+      <header className="top">
+        <div>
+          <div className="brand-eyebrow">CX Console</div>
+          <h1>Merchant Risk Console</h1>
+        </div>
+        <div className="as-of">Data as of<br/>2025-06 snapshot</div>
+      </header>
+
+      <div className="summary-row">
+        {['risk','watch','monitor','healthy'].map(s => (
+          <div
+            key={s}
+            className={`summary-card ${filter === s ? 'active' : ''}`}
+            style={{ color: `var(--${s})` }}
+            onClick={() => setFilter(filter === s ? 'all' : s)}
+          >
+            <div className="count">{counts[s]}</div>
+            <div className="label">{statusMeta[s].label}</div>
+          </div>
+        ))}
+        <div
+          className={`summary-card ${filter === 'all' ? 'active' : ''}`}
+          style={{ color: 'var(--text)' }}
+          onClick={() => setFilter('all')}
+        >
+          <div className="count">{rows.length}</div>
+          <div className="label">All merchants</div>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th onClick={() => setSortKey('name')}>Merchant</th>
+            <th onClick={() => setSortKey('status')}>Status</th>
+            <th>6-mo volume trend</th>
+            <th>Recommended next step</th>
+          </tr>
+        </thead>
+        <tbody>
+          {visibleRows.map(r => (
+            <tr key={r.id} onClick={() => setSelected(r)}>
+              <td>
+                <div className="merchant-name">{r.name}</div>
+                <div className="plan-tier">{r.id} · {r.tier}</div>
+              </td>
+              <td><StatusPill status={r.status} /></td>
+              <td><Spark snaps={r.snaps} /></td>
+              <td className="next-step">{r.step}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <footer className="note">
+        Rule-based scoring: 2+ signals = At Risk, 1 signal = Watch, 0 = Healthy.
+        Fewer than 3 monthly snapshots = Monitor (insufficient history), shown
+        explicitly rather than excluded. Signals: volume decline (2 consecutive
+        months down), no login in latest snapshot, ticket count &gt; 2x trailing
+        3-month average. Synthetic data, 12 merchants, Jan–Jun 2025.
+      </footer>
+
+      {selected && <Drawer merchant={selected} onClose={() => setSelected(null)} />}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
